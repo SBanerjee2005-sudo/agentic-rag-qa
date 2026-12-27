@@ -1,0 +1,16 @@
+pydantic-settings
+python-dotenv
+google-genai
+tavily-python
+langfuse
+pymupdf4llm
+tiktoken
+qdrant-client
+sentence-transformers
+rank-bm25
+langgraph
+fastapi
+uvicorn
+httpx
+pytest
+streamlit

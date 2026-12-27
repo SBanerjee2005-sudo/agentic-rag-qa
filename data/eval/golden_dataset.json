@@ -1,0 +1,162 @@
+[
+  {
+    "id": "q01",
+    "question": "What charge did NVIDIA incur in Q1 FY26 due to H20 export controls?",
+    "ground_truth": "NVIDIA incurred a $4.5 billion charge in the first quarter of fiscal year 2026 associated with H20 for excess inventory and purchase obligations due to U.S. government export licensing requirements.",
+    "expected_route": "vectorstore",
+    "question_type": "factual",
+    "expected_keywords": ["$4.5 billion", "H20", "excess inventory", "purchase obligations"]
+  },
+  {
+    "id": "q02",
+    "question": "What were the key financial and IP terms of NVIDIA's December 2025 license agreement with Groq?",
+    "ground_truth": "In December 2025, NVIDIA entered into a non-exclusive license agreement with Groq for its language processing unit technology and hired certain Groq employees (with no customer contracts, existing products, or equity interests purchased) for total consideration of $13.0 billion paid at closing and $4 billion (inclusive of imputed interest) payable within one year, recording $14.4 billion of goodwill and a $2.5 billion developed technology intangible asset.",
+    "expected_route": "vectorstore",
+    "question_type": "factual",
+    "expected_keywords": ["non-exclusive", "Groq", "$13.0 billion", "$14.4 billion"]
+  },
+  {
+    "id": "q03",
+    "question": "How many employees did NVIDIA have at the end of fiscal year 2026, and what was its employee turnover rate?",
+    "ground_truth": "As of the end of fiscal year 2026, NVIDIA had approximately 42,000 employees in 38 countries (31,000 in R&D and 11,000 in sales, marketing, operations, and administrative positions), and its fiscal year 2026 turnover rate was 3.7 percent.",
+    "expected_route": "vectorstore",
+    "question_type": "factual",
+    "expected_keywords": ["42,000", "38 countries", "3.7 percent"]
+  },
+  {
+    "id": "q04",
+    "question": "What was NVIDIA's direct customer revenue concentration in fiscal year 2026?",
+    "ground_truth": "In fiscal year 2026, sales to one direct customer represented 22% of total revenue and sales to another direct customer represented 14% of total revenue, all primarily attributable to the Compute & Networking segment.",
+    "expected_route": "vectorstore",
+    "question_type": "factual",
+    "expected_keywords": ["22%", "14%", "direct customer", "Compute & Networking"]
+  },
+  {
+    "id": "q05",
+    "question": "How much did NVIDIA spend on share repurchases and cash dividends in fiscal year 2026?",
+    "ground_truth": "In fiscal year 2026, NVIDIA repurchased 282 million shares of its common stock for $40.4 billion ($40,388 million) and paid cash dividends to shareholders of $974 million.",
+    "expected_route": "vectorstore",
+    "question_type": "factual",
+    "expected_keywords": ["282 million", "$40.4 billion", "$974 million"]
+  },
+  {
+    "id": "q06",
+    "question": "When is NVIDIA's Rubin platform expected to commence production shipments?",
+    "ground_truth": "Unveiled in fiscal year 2026, the NVIDIA Rubin platform is expected to commence production shipments in the second half of fiscal year 2027.",
+    "expected_route": "vectorstore",
+    "question_type": "factual",
+    "expected_keywords": ["Rubin", "second half of fiscal year 2027", "production shipments"]
+  },
+  {
+    "id": "q07",
+    "question": "What were NVIDIA's total revenue and gross margin in fiscal year 2026?",
+    "ground_truth": "In fiscal year 2026 (ended January 25, 2026), NVIDIA's total revenue was $215,938 million ($215.9 billion, up 65%) and its gross margin was 71.1% (down 3.9 percentage points from 75.0% in fiscal year 2025).",
+    "expected_route": "vectorstore",
+    "question_type": "table_lookup",
+    "expected_keywords": ["215,938", "71.1", "75.0"]
+  },
+  {
+    "id": "q08",
+    "question": "What were NVIDIA's Data Center and Gaming revenues in fiscal year 2026?",
+    "ground_truth": "In fiscal year 2026 (ended January 25, 2026), Data Center revenue was $193,737 million ($193.7 billion) and Gaming revenue was $16,042 million ($16.0 billion).",
+    "expected_route": "vectorstore",
+    "question_type": "table_lookup",
+    "expected_keywords": ["193,737", "16,042", "Data Center", "Gaming"]
+  },
+  {
+    "id": "q09",
+    "question": "What was CEO Jen-Hsun Huang's Summary Compensation Table total compensation versus his target total pay in fiscal year 2026?",
+    "ground_truth": "In fiscal year 2026, Jen-Hsun Huang's Summary Compensation Table total compensation was $36,343,830, compared to his target total pay of $35,500,000 ($4,500,000 cash, $15,500,000 SY PSUs, and $15,500,000 MY PSUs).",
+    "expected_route": "vectorstore",
+    "question_type": "table_lookup",
+    "expected_keywords": ["36,343,830", "15,500,000", "Jen-Hsun Huang"]
+  },
+  {
+    "id": "q10",
+    "question": "What were the audit fees and total fees billed by PwC for fiscal year 2026?",
+    "ground_truth": "For fiscal year 2026, PwC billed $10,166,400 in Audit Fees and $13,361,322 in Total Fees (including $1,716,820 in Audit Related Fees, $1,076,103 in Tax Fees, and $401,999 in All Other Fees).",
+    "expected_route": "vectorstore",
+    "question_type": "table_lookup",
+    "expected_keywords": ["10,166,400", "13,361,322", "Audit Fees"]
+  },
+  {
+    "id": "q11",
+    "question": "What was NVIDIA's balance of cash, cash equivalents, and marketable securities as of January 25, 2026?",
+    "ground_truth": "As of January 25, 2026, NVIDIA held $10,605 million in cash and cash equivalents and $51,951 million in marketable securities, totaling $62,556 million.",
+    "expected_route": "vectorstore",
+    "question_type": "table_lookup",
+    "expected_keywords": ["10,605", "51,951", "62,556"]
+  },
+  {
+    "id": "q12",
+    "question": "What was NVIDIA's fiscal year 2026 geographic revenue for the United States and China (including Hong Kong)?",
+    "ground_truth": "In fiscal year 2026 (ended January 25, 2026), geographic revenue based on customer headquarters location was $149,617 million for the United States and $19,677 million for China (including Hong Kong).",
+    "expected_route": "vectorstore",
+    "question_type": "table_lookup",
+    "expected_keywords": ["149,617", "19,677", "United States", "China"]
+  },
+  {
+    "id": "q13",
+    "question": "How did Compute & Networking operating income growth compare to Graphics operating income growth in fiscal year 2026?",
+    "ground_truth": "In fiscal year 2026, Compute & Networking operating income increased 57% year on year from $82,875 million to $130,141 million ($130.1 billion), whereas Graphics operating income grew 80% year on year from $5,085 million to $9,156 million ($9.2 billion).",
+    "expected_route": "vectorstore",
+    "question_type": "multi_hop",
+    "expected_keywords": ["130,141", "9,156", "80%", "57%"]
+  },
+  {
+    "id": "q14",
+    "question": "What were the two main causes of NVIDIA's fiscal year 2026 gross margin decrease?",
+    "ground_truth": "NVIDIA's gross margin fell from 75.0% in FY2025 to 71.1% in FY2026 (-3.9 points) because (1) its business model transitioned from Hopper HGX systems to Blackwell full-scale datacenter solutions and (2) it incurred a $4.5 billion charge associated with H20 excess inventory and purchase obligations.",
+    "expected_route": "vectorstore",
+    "question_type": "multi_hop",
+    "expected_keywords": ["71.1", "Blackwell", "$4.5 billion", "H20"]
+  },
+  {
+    "id": "q15",
+    "question": "What were NVIDIA's fiscal year 2026 CEO-to-median-employee pay ratio and median employee total compensation, and what CEO compensation figure was used?",
+    "ground_truth": "In fiscal year 2026, NVIDIA's median employee total compensation was $282,050 and the CEO-to-median-employee pay ratio was 129:1, based on CEO Jen-Hsun Huang's Summary Compensation Table total compensation of $36,343,830.",
+    "expected_route": "vectorstore",
+    "question_type": "multi_hop",
+    "expected_keywords": ["282,050", "129:1", "36,343,830"]
+  },
+  {
+    "id": "q16",
+    "question": "How did H20 export controls in the first half of fiscal year 2026 affect both NVIDIA's Q1 FY26 financial charges and its executive Stretch Compensation Plan goals?",
+    "ground_truth": "The April 2025 U.S. export licensing requirements on H20 products caused NVIDIA to incur a $4.5 billion Q1 FY26 charge for excess inventory and purchase obligations, and automatically reduced the Fiscal 2026 Stretch Compensation Plan revenue goal from $190.0 billion to $160.0 billion and the Non-GAAP Operating Income goal from $120.0 billion to $96.0 billion.",
+    "expected_route": "vectorstore",
+    "question_type": "multi_hop",
+    "expected_keywords": ["$4.5 billion", "$160.0 billion", "$96.0 billion", "H20"]
+  },
+  {
+    "id": "q17",
+    "question": "What was NVIDIA's actual total revenue in fiscal year 2028?",
+    "ground_truth": "Insufficient evidence in the indexed documents",
+    "expected_route": "vectorstore",
+    "question_type": "unanswerable",
+    "expected_keywords": []
+  },
+  {
+    "id": "q18",
+    "question": "What was NVIDIA's exact employee headcount in India at the end of fiscal year 2026?",
+    "ground_truth": "Insufficient evidence in the indexed documents",
+    "expected_route": "vectorstore",
+    "question_type": "unanswerable",
+    "expected_keywords": []
+  },
+  {
+    "id": "q19",
+    "question": "What is the current NVDA stock price today?",
+    "ground_truth": "Live market data required via web search (current NVDA stock price varies in real time).",
+    "expected_route": "web_search",
+    "question_type": "web_search",
+    "expected_keywords": []
+  },
+  {
+    "id": "q20",
+    "question": "What is the latest news about NVIDIA today?",
+    "ground_truth": "Live news information required via web search (latest NVIDIA news varies in real time).",
+    "expected_route": "web_search",
+    "question_type": "web_search",
+    "expected_keywords": []
+  }
+]
