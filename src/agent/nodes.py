@@ -11,7 +11,7 @@ from src.config import settings  # noqa: F401 - ensures .env is loaded into os.e
 from langfuse import observe
 
 from src.agent.state import AgentState, TraceEntry
-from src.retrieval.reranker import retrieve_and_rerank
+from src.retrieval.reranker import _get_retriever, retrieve_and_rerank
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
@@ -109,12 +109,20 @@ def route_query(state: AgentState) -> dict[str, Any]:
     """Route the user's question to vectorstore, web_search, or direct_answer."""
     t0 = time.perf_counter()
     question = state["question"]
+    docs = _get_retriever().list_documents()
+    doc_list = ", ".join(d["filename"] for d in docs) if docs else "none"
+    filter_note = (
+        f" Active document filter: {state['filename_filter']}."
+        if state.get("filename_filter")
+        else ""
+    )
     prompt = (
         "Classify the user question into one of three routes:\n"
-        "- 'vectorstore': Questions about NVIDIA, its fiscal year 2026 annual report, proxy statement, "
-        "financials, revenue, margins, export controls, executive compensation, governance, or risks.\n"
-        "- 'web_search': Real-time, current, or external questions not in NVIDIA's annual report "
-        "(e.g., today's weather, current stock price, recent news).\n"
+        f"- 'vectorstore': Questions that could relate to the indexed/uploaded documents ({doc_list}) "
+        "including their contents, financials, tables, policies, technical details, or facts."
+        f"{filter_note}\n"
+        "- 'web_search': Real-time, current, or external questions requiring live internet data "
+        "(e.g., today's weather, current stock price, latest breaking news).\n"
         "- 'direct_answer': Simple greetings, pleasantries, or conversational small talk.\n\n"
         f"Question: {question}"
     )
@@ -131,13 +139,19 @@ def retrieve_docs(state: AgentState) -> dict[str, Any]:
     """Retrieve and rerank top 5 chunks for current_query."""
     t0 = time.perf_counter()
     query = state["current_query"]
-    docs = retrieve_and_rerank(query, top_k=5, candidate_k=25)
+    filename_filter = state.get("filename_filter")
+    docs = retrieve_and_rerank(
+        query,
+        top_k=5,
+        candidate_k=25,
+        filename_filter=filename_filter,
+    )
     return {
         "retrieved_docs": docs,
         "trace_log": _append_trace(
             state,
             "retrieve_docs",
-            f"retrieved {len(docs)} chunks for {query!r}",
+            f"retrieved {len(docs)} chunks for {query!r} (filter={filename_filter})",
             t0,
         ),
     }
@@ -192,9 +206,9 @@ def rewrite_query(state: AgentState) -> dict[str, Any]:
     new_retry = state.get("retry_count", 0) + 1
     prompt = (
         "Rewrite the search query so a hybrid dense + BM25 retriever finds the exact answer in "
-        "NVIDIA's 2026 Annual Report / Proxy Statement.\n"
+        "the indexed documents.\n"
         "Expand abbreviations and acronyms (e.g. 'Q1 FY26' -> 'first quarter of fiscal year 2026', "
-        "'CEO' -> 'Chief Executive Officer'), and include key financial or regulatory terms.\n\n"
+        "'CEO' -> 'Chief Executive Officer'), and include key domain or technical terms.\n\n"
         f"Original question: {state['question']}\n"
         f"Previous query: {state['current_query']}"
     )

@@ -97,11 +97,15 @@ agent_app = build_graph()
 
 
 @observe(name="agentic_rag_run")
-def run_agent(question: str) -> dict[str, Any]:
+def run_agent(
+    question: str,
+    filename_filter: str | None = None,
+) -> dict[str, Any]:
     """Execute the Agentic RAG graph on a user question and return the final state."""
     initial_state: AgentState = {
         "question": question,
         "current_query": question,
+        "filename_filter": filename_filter,
         "route": "vectorstore",
         "retrieved_docs": [],
         "relevant_docs": [],

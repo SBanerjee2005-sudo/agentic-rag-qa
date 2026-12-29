@@ -14,6 +14,7 @@ class AgentState(TypedDict):
 
     question: str
     current_query: str
+    filename_filter: str | None
     route: Literal["vectorstore", "web_search", "direct_answer"]
     retrieved_docs: list[dict[str, Any]]
     relevant_docs: list[dict[str, Any]]

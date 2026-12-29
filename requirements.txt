@@ -14,3 +14,4 @@ uvicorn
 httpx
 pytest
 streamlit
+python-multipart

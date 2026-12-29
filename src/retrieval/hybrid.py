@@ -1,13 +1,22 @@
 import json
 import pickle
 import re
+import uuid
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, PointStruct, VectorParams
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    FilterSelector,
+    MatchValue,
+    PointStruct,
+    VectorParams,
+)
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
@@ -100,7 +109,11 @@ class HybridRetriever:
                 show_progress_bar=False,
             )
             points = [
-                PointStruct(id=idx, vector=embeddings[idx].tolist(), payload=chunk)
+                PointStruct(
+                    id=str(uuid.uuid5(uuid.NAMESPACE_DNS, chunk["chunk_id"])),
+                    vector=embeddings[idx].tolist(),
+                    payload=chunk,
+                )
                 for idx, chunk in enumerate(chunks)
             ]
             batch_size = 100
@@ -144,12 +157,137 @@ class HybridRetriever:
             self._bm25 = saved["bm25"]
             self._chunks = saved["chunks"]
 
-    def search_dense(self, query: str, top_k: int = 25) -> list[dict[str, Any]]:
+    def list_documents(self) -> list[dict[str, Any]]:
+        """Return summary metadata (filename, chunk_count, page_count) for indexed documents."""
+        chunks: list[dict[str, Any]] = []
+        if self._chunks is not None:
+            chunks = self._chunks
+        elif self.bm25_path.exists():
+            self._ensure_bm25_loaded()
+            chunks = self._chunks or []
+        elif self.chunks_path.exists():
+            chunks = load_chunks(self.chunks_path)
+
+        by_file: dict[str, dict[str, Any]] = {}
+        for chunk in chunks:
+            fname = chunk.get("filename", "unknown")
+            entry = by_file.setdefault(fname, {"chunk_count": 0, "pages": set()})
+            entry["chunk_count"] += 1
+            if "page_number" in chunk:
+                entry["pages"].add(chunk["page_number"])
+
+        return [
+            {
+                "filename": fname,
+                "chunk_count": info["chunk_count"],
+                "page_count": len(info["pages"]),
+            }
+            for fname, info in sorted(by_file.items())
+        ]
+
+    def upsert_chunks(
+        self,
+        new_chunks: list[dict[str, Any]],
+        replace_filename: str | None = None,
+    ) -> int:
+        """Embed and upsert new chunks into Qdrant and rebuild the BM25 index."""
+        if not self.client.collection_exists(self.collection_name):
+            self.client.create_collection(
+                collection_name=self.collection_name,
+                vectors_config=VectorParams(size=VECTOR_DIM, distance=Distance.COSINE),
+            )
+
+        if replace_filename:
+            self.client.delete(
+                collection_name=self.collection_name,
+                points_selector=FilterSelector(
+                    filter=Filter(
+                        must=[
+                            FieldCondition(
+                                key="filename",
+                                match=MatchValue(value=replace_filename),
+                            )
+                        ]
+                    )
+                ),
+            )
+
+        if new_chunks:
+            texts = [c["text"] for c in new_chunks]
+            embeddings = self.model.encode(
+                texts,
+                batch_size=64,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+            )
+            points = [
+                PointStruct(
+                    id=str(uuid.uuid5(uuid.NAMESPACE_DNS, chunk["chunk_id"])),
+                    vector=embeddings[idx].tolist(),
+                    payload=chunk,
+                )
+                for idx, chunk in enumerate(new_chunks)
+            ]
+            batch_size = 100
+            for start in range(0, len(points), batch_size):
+                self.client.upsert(
+                    collection_name=self.collection_name,
+                    points=points[start : start + batch_size],
+                )
+
+        # Update in-memory chunks and rebuild BM25 index.
+        existing_chunks: list[dict[str, Any]] = []
+        if self._chunks is not None:
+            existing_chunks = list(self._chunks)
+        elif self.bm25_path.exists():
+            self._ensure_bm25_loaded()
+            existing_chunks = list(self._chunks or [])
+        elif self.chunks_path.exists():
+            existing_chunks = load_chunks(self.chunks_path)
+
+        new_ids = {c["chunk_id"] for c in new_chunks}
+        filtered_existing = [
+            c
+            for c in existing_chunks
+            if (not replace_filename or c.get("filename") != replace_filename)
+            and c.get("chunk_id") not in new_ids
+        ]
+        updated_chunks = filtered_existing + list(new_chunks)
+
+        tokenized_corpus = [tokenize(c["text"]) for c in updated_chunks]
+        bm25 = BM25Okapi(tokenized_corpus)
+        self.bm25_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.bm25_path.open("wb") as f:
+            pickle.dump({"bm25": bm25, "chunks": updated_chunks}, f)
+
+        self._bm25 = bm25
+        self._chunks = updated_chunks
+        return len(new_chunks)
+
+    def search_dense(
+        self,
+        query: str,
+        top_k: int = 25,
+        filename_filter: str | None = None,
+    ) -> list[dict[str, Any]]:
         """Search Qdrant using normalized BGE query embeddings."""
         query_vec = self.model.encode(query, normalize_embeddings=True).tolist()
+        query_filter = (
+            Filter(
+                must=[
+                    FieldCondition(
+                        key="filename",
+                        match=MatchValue(value=filename_filter),
+                    )
+                ]
+            )
+            if filename_filter
+            else None
+        )
         response = self.client.query_points(
             collection_name=self.collection_name,
             query=query_vec,
+            query_filter=query_filter,
             limit=top_k,
             with_payload=True,
         )
@@ -160,7 +298,12 @@ class HybridRetriever:
             results.append(payload)
         return results
 
-    def search_bm25(self, query: str, top_k: int = 25) -> list[dict[str, Any]]:
+    def search_bm25(
+        self,
+        query: str,
+        top_k: int = 25,
+        filename_filter: str | None = None,
+    ) -> list[dict[str, Any]]:
         """Search the BM25 index using lowercase regex tokenization."""
         self._ensure_bm25_loaded()
         assert self._bm25 is not None and self._chunks is not None
@@ -174,7 +317,10 @@ class HybridRetriever:
             score = float(scores[idx])
             if score <= 0.0:
                 break
-            item = dict(self._chunks[int(idx)])
+            chunk = self._chunks[int(idx)]
+            if filename_filter and chunk.get("filename") != filename_filter:
+                continue
+            item = dict(chunk)
             item["bm25_score"] = score
             results.append(item)
             if len(results) >= top_k:
@@ -187,10 +333,15 @@ class HybridRetriever:
         top_k: int = 10,
         candidate_k: int = 25,
         rrf_k: int = 60,
+        filename_filter: str | None = None,
     ) -> list[dict[str, Any]]:
         """Fuse dense and BM25 rankings using Reciprocal Rank Fusion."""
-        dense_results = self.search_dense(query, top_k=candidate_k)
-        bm25_results = self.search_bm25(query, top_k=candidate_k)
+        dense_results = self.search_dense(
+            query, top_k=candidate_k, filename_filter=filename_filter
+        )
+        bm25_results = self.search_bm25(
+            query, top_k=candidate_k, filename_filter=filename_filter
+        )
 
         rrf_scores: dict[str, float] = defaultdict(float)
         dense_ranks: dict[str, int] = {}

@@ -85,11 +85,16 @@ def retrieve_and_rerank(
     query: str,
     top_k: int = 5,
     candidate_k: int = 25,
+    filename_filter: str | None = None,
 ) -> list[dict[str, Any]]:
     """Run hybrid retrieval (top candidate_k) followed by cross-encoder reranking (top_k)."""
     retriever = _get_retriever()
     reranker = _get_reranker()
-    candidates = retriever.search_hybrid(query, top_k=candidate_k)
+    candidates = retriever.search_hybrid(
+        query,
+        top_k=candidate_k,
+        filename_filter=filename_filter,
+    )
     return reranker.rerank(query, candidates, top_k=top_k)
 
 
