@@ -62,7 +62,14 @@ class HybridRetriever:
         self.model_name = model_name
 
         self.qdrant_path.mkdir(parents=True, exist_ok=True)
+        self.bm25_path.parent.mkdir(parents=True, exist_ok=True)
+        self.chunks_path.parent.mkdir(parents=True, exist_ok=True)
         self.client = QdrantClient(path=str(self.qdrant_path))
+        if not self.client.collection_exists(self.collection_name):
+            self.client.create_collection(
+                collection_name=self.collection_name,
+                vectors_config=VectorParams(size=VECTOR_DIM, distance=Distance.COSINE),
+            )
         self._model: SentenceTransformer | None = None
         self._bm25: BM25Okapi | None = None
         self._chunks: list[dict[str, Any]] | None = None
@@ -146,27 +153,29 @@ class HybridRetriever:
             print(f"Saved BM25 index for {total_chunks} chunks to {self.bm25_path}.")
 
     def _ensure_bm25_loaded(self) -> None:
-        """Load the BM25 index from disk if not already in memory."""
-        if self._bm25 is None or self._chunks is None:
-            if not self.bm25_path.exists():
-                raise FileNotFoundError(
-                    f"BM25 index not found at {self.bm25_path}. Run build_index() first."
-                )
+        """Load the BM25 index from disk if available, or initialize empty state."""
+        if self._bm25 is not None and self._chunks is not None:
+            return
+        if self.bm25_path.exists():
             with self.bm25_path.open("rb") as f:
                 saved = pickle.load(f)
             self._bm25 = saved["bm25"]
             self._chunks = saved["chunks"]
+        elif self.chunks_path.exists():
+            chunks = load_chunks(self.chunks_path)
+            self._chunks = chunks
+            if chunks:
+                self._bm25 = BM25Okapi([tokenize(c["text"]) for c in chunks])
+            else:
+                self._bm25 = None
+        else:
+            self._chunks = []
+            self._bm25 = None
 
     def list_documents(self) -> list[dict[str, Any]]:
         """Return summary metadata (filename, chunk_count, page_count) for indexed documents."""
-        chunks: list[dict[str, Any]] = []
-        if self._chunks is not None:
-            chunks = self._chunks
-        elif self.bm25_path.exists():
-            self._ensure_bm25_loaded()
-            chunks = self._chunks or []
-        elif self.chunks_path.exists():
-            chunks = load_chunks(self.chunks_path)
+        self._ensure_bm25_loaded()
+        chunks = self._chunks or []
 
         by_file: dict[str, dict[str, Any]] = {}
         for chunk in chunks:
@@ -271,6 +280,10 @@ class HybridRetriever:
         filename_filter: str | None = None,
     ) -> list[dict[str, Any]]:
         """Search Qdrant using normalized BGE query embeddings."""
+        if not self.client.collection_exists(self.collection_name):
+            return []
+        if self.client.count(collection_name=self.collection_name, exact=False).count == 0:
+            return []
         query_vec = self.model.encode(query, normalize_embeddings=True).tolist()
         query_filter = (
             Filter(
@@ -306,7 +319,8 @@ class HybridRetriever:
     ) -> list[dict[str, Any]]:
         """Search the BM25 index using lowercase regex tokenization."""
         self._ensure_bm25_loaded()
-        assert self._bm25 is not None and self._chunks is not None
+        if self._bm25 is None or not self._chunks:
+            return []
 
         tokens = tokenize(query)
         scores = self._bm25.get_scores(tokens)

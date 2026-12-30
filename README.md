@@ -1,3 +1,13 @@
+---
+title: Self-Corrective Agentic RAG
+emoji: 🧠
+colorFrom: green
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Self-Corrective Agentic RAG Q&A System
 
 A production-oriented, domain-agnostic, **Multi-Document Self-Corrective Agentic RAG** system (bootstrapped with NVIDIA's 2026 Annual Report & Proxy Statement: 175 pages, 701 table-safe chunks, and extensible via live PDF uploads). The system combines **table-aware PDF ingestion**, **incremental multi-document indexing**, **hybrid dense + sparse retrieval with Reciprocal Rank Fusion (RRF)** and per-document filtering (`filename_filter`), **cross-encoder reranking**, a **LangGraph self-corrective agent** with live web-search fallback and grounding verification, **Langfuse OpenTelemetry observability**, a **FastAPI** backend, and a **dark-mode Streamlit** workspace.

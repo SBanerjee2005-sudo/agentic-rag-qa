@@ -172,9 +172,11 @@ async def query_endpoint(payload: QueryRequest) -> QueryResponse:
 
 @app.get("/benchmark", response_model=BenchmarkResponse)
 async def benchmark() -> BenchmarkResponse:
-    """Return the ablation study Markdown summary table."""
+    """Return the ablation study Markdown summary table, or a friendly fallback."""
     if not BENCHMARK_SUMMARY_PATH.exists():
-        raise HTTPException(status_code=404, detail="Ablation summary not found.")
+        return BenchmarkResponse(
+            markdown="Ablation benchmark summary is not available in this deployment yet."
+        )
     return BenchmarkResponse(markdown=BENCHMARK_SUMMARY_PATH.read_text(encoding="utf-8"))
 
 

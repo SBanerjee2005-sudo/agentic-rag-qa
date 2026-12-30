@@ -1,11 +1,12 @@
 import html
+import os
 import re
 from typing import Any
 
 import httpx
 import streamlit as st
 
-API_BASE_URL = "http://127.0.0.1:8000"
+API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
 REQUEST_TIMEOUT_S = 60.0
 INGEST_TIMEOUT_S = 180.0
 
@@ -335,7 +336,7 @@ with st.sidebar:
                 unsafe_allow_html=True,
             )
     else:
-        st.caption("No indexed documents found.")
+        st.info("No PDFs indexed yet — upload a PDF above to start!")
 
     selected_scope = st.selectbox(
         "Search Scope",
