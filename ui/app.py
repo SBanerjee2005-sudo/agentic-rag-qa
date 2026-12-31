@@ -1,14 +1,31 @@
 import html
 import os
 import re
+import sys
+from pathlib import Path
 from typing import Any
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from dotenv import load_dotenv
 import httpx
 import streamlit as st
 
+load_dotenv()
+try:
+    for _k, _v in st.secrets.items():
+        if isinstance(_v, (str, int, float, bool)):
+            os.environ.setdefault(str(_k), str(_v))
+except Exception:
+    pass
+
 API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
+STANDALONE_MODE = os.getenv("STANDALONE_MODE", "false").lower() == "true"
 REQUEST_TIMEOUT_S = 60.0
 INGEST_TIMEOUT_S = 180.0
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 SAMPLE_QUESTIONS = [
     "What was NVIDIA revenue and gross margin in fiscal year 2026?",
@@ -185,8 +202,35 @@ CUSTOM_CSS = """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
+@st.cache_resource
+def get_standalone_retriever():
+    """Load and cache the shared HybridRetriever once in standalone mode."""
+    from src.retrieval.reranker import _get_reranker, _get_retriever
+
+    retriever = _get_retriever()
+    retriever._ensure_bm25_loaded()
+    _get_reranker()
+    return retriever
+
+
 def fetch_health() -> dict[str, Any] | None:
     """Fetch live backend health status."""
+    if STANDALONE_MODE:
+        from src.agent.nodes import GEMINI_MODEL
+        from src.retrieval.hybrid import COLLECTION_NAME, EMBED_MODEL_NAME
+        from src.retrieval.reranker import RERANK_MODEL_NAME
+
+        retriever = get_standalone_retriever()
+        count = 0
+        if retriever.client.collection_exists(COLLECTION_NAME):
+            count = retriever.client.count(collection_name=COLLECTION_NAME, exact=True).count
+        return {
+            "status": "ok",
+            "indexed_chunks": count,
+            "llm_model": GEMINI_MODEL,
+            "embedding_model": EMBED_MODEL_NAME,
+            "reranker_model": RERANK_MODEL_NAME,
+        }
     try:
         resp = httpx.get(f"{API_BASE_URL}/health", timeout=5.0)
         resp.raise_for_status()
@@ -196,7 +240,9 @@ def fetch_health() -> dict[str, Any] | None:
 
 
 def fetch_documents() -> list[dict[str, Any]]:
-    """Fetch list of indexed documents from GET /documents."""
+    """Fetch list of indexed documents."""
+    if STANDALONE_MODE:
+        return get_standalone_retriever().list_documents()
     try:
         resp = httpx.get(f"{API_BASE_URL}/documents", timeout=10.0)
         resp.raise_for_status()
@@ -206,7 +252,12 @@ def fetch_documents() -> list[dict[str, Any]]:
 
 
 def fetch_benchmark() -> str | None:
-    """Fetch ablation benchmark Markdown table from the backend."""
+    """Fetch ablation benchmark Markdown table."""
+    if STANDALONE_MODE:
+        summary_path = ROOT_DIR / "data" / "eval" / "ablation_summary.md"
+        if summary_path.exists():
+            return summary_path.read_text(encoding="utf-8")
+        return "Ablation benchmark summary is not available in this deployment yet."
     try:
         resp = httpx.get(f"{API_BASE_URL}/benchmark", timeout=10.0)
         resp.raise_for_status()
@@ -216,7 +267,25 @@ def fetch_benchmark() -> str | None:
 
 
 def ingest_pdf(uploaded_file: Any) -> dict[str, Any]:
-    """Upload a PDF to POST /ingest with a 180s timeout."""
+    """Upload a PDF to the backend or ingest directly in standalone mode."""
+    if STANDALONE_MODE:
+        from src.ingestion.pipeline import ingest_single_pdf
+
+        raw_bytes = uploaded_file.getvalue()
+        if len(raw_bytes) > MAX_UPLOAD_BYTES:
+            raise ValueError("File size exceeds the 50 MB upload limit.")
+        safe_name = Path(uploaded_file.name).name
+        if not safe_name.lower().endswith(".pdf"):
+            raise ValueError("Only .pdf files are supported.")
+
+        raw_dir = ROOT_DIR / "data" / "raw"
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        saved_path = raw_dir / safe_name
+        saved_path.write_bytes(raw_bytes)
+
+        retriever = get_standalone_retriever()
+        return ingest_single_pdf(saved_path, retriever=retriever)
+
     files = {
         "file": (
             uploaded_file.name,
@@ -234,7 +303,37 @@ def ingest_pdf(uploaded_file: Any) -> dict[str, Any]:
 
 
 def query_backend(question: str, filename_filter: str | None = None) -> dict[str, Any]:
-    """Send a question to POST /query with a 60s timeout."""
+    """Send a question to POST /query or run_agent directly in standalone mode."""
+    if STANDALONE_MODE:
+        from langfuse import get_client
+        from src.agent.graph import run_agent
+
+        get_standalone_retriever()
+        state = run_agent(question, filename_filter=filename_filter)
+        try:
+            get_client().flush()
+        except Exception:
+            pass
+        relevant_docs = [
+            {
+                "filename": doc.get("filename", ""),
+                "page_number": int(doc.get("page_number", 0)),
+                "section": doc.get("section", "General"),
+                "rerank_score": doc.get("rerank_score"),
+                "snippet": " ".join(doc.get("text", "").split())[:220],
+            }
+            for doc in state.get("relevant_docs", [])
+        ]
+        return {
+            "answer": state.get("answer", ""),
+            "route": state.get("route", "vectorstore"),
+            "citations": state.get("citations", []),
+            "is_grounded": bool(state.get("is_grounded", False)),
+            "retry_count": int(state.get("retry_count", 0)),
+            "relevant_docs": relevant_docs,
+            "trace_log": state.get("trace_log", []),
+        }
+
     resp = httpx.post(
         f"{API_BASE_URL}/query",
         json={"question": question, "filename_filter": filename_filter},
@@ -378,10 +477,11 @@ with hero_left:
         llm_name = html.escape(str(health.get("llm_model", "N/A")))
         chunk_count = int(health.get("indexed_chunks", 0))
         doc_count = len(documents)
+        status_label = "&#9679; Standalone Mode" if STANDALONE_MODE else "&#9679; API Online"
         st.markdown(
             f"""
             <div class="pill-row">
-                <span class="pill pill-emerald">&#9679; API Online</span>
+                <span class="pill pill-emerald">{status_label}</span>
                 <span class="pill">{chunk_count} Chunks</span>
                 <span class="pill">{doc_count} Docs</span>
                 <span class="pill">LLM: {llm_name}</span>
